@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GündemLive</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+
+<style>
+:root{
+  --bg:#f4f6f8;--card:#fff;--text:#0f172a;--muted:#64748b;
+  --accent:#f59e0b;--dark:#020617;--dark-card:#0f172a;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui;background:var(--bg);color:var(--text);transition:.3s}
+nav{position:sticky;top:0;z-index:10;background:rgba(2,6,23,.9);backdrop-filter:blur(10px)}
+.nav-inner{max-width:1200px;margin:auto;padding:14px 18px;display:flex;justify-content:space-between;align-items:center}
+.logo{font-weight:700;color:white}.logo span{color:var(--accent)}
+.search{background:#020617;border:1px solid #1e293b;color:white;padding:6px 10px;border-radius:8px}
+.tabs{max-width:1200px;margin:16px auto;display:flex;gap:8px;padding:0 16px;flex-wrap:wrap}
+.tabs button{border:0;padding:8px 14px;border-radius:999px;background:#e5e7eb;cursor:pointer;font-weight:600}
+.tabs button.active{background:var(--accent);color:#020617}
+.container{max-width:1200px;margin:auto;padding:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+.card{background:var(--card);border-radius:18px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,.08);display:flex;flex-direction:column}
+.card img{width:100%;height:170px;object-fit:cover}
+.card-body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}
+.source{font-size:.7rem;font-weight:700;color:var(--accent)}
+.date{font-size:.7rem;color:var(--muted)}
+.card a{margin-top:auto;text-decoration:none;background:#020617;color:white;text-align:center;padding:8px;border-radius:10px;font-weight:600}
+footer{margin-top:40px;padding:30px 16px;background:#020617;color:#cbd5f5;text-align:center}
+footer a{color:white;margin:0 10px;font-size:1.4rem}
+footer small{display:block;margin-top:8px;color:#94a3b8}
+body.night{background:var(--dark);color:#e5e7eb}
+body.night .card{background:var(--dark-card)}
+body.night .tabs button{background:#1e293b;color:#e5e7eb}
+</style>
+</head>
+
+<body>
+
+<nav>
+  <div class="nav-inner">
+    <div class="logo">Gündem<span>Live</span></div>
+    <input id="search" class="search" placeholder="Haber ara">
+  </div>
+</nav>
+
+<div class="tabs" id="tabs">
+  <button class="active" data-q="">Son Dakika</button>
+  <button data-q="turkiye">Türkiye</button>
+  <button data-q="dünya">Dünya</button>
+  <button data-q="teknoloji">Teknoloji</button>
+  <button data-q="spor">Spor</button>
+</div>
+
+<div class="container">
+  <div class="grid" id="news"></div>
+</div>
+
+<footer>
+  <strong>Enes Şimşek tarafından yaratıldı</strong>
+  <div style="margin:14px 0">
+    <a href="https://www.instagram.com/enes_smsk33/" target="_blank"><i class="fab fa-instagram"></i></a>
+    <a href="mailto:simsekenes762@gmail.com"><i class="fa-solid fa-envelope"></i></a>
+  </div>
+  <small>© 2026 GündemLive</small>
+</footer>
+
+<script>
+const KEY="cdf843366e44ea90c524c9afc5635b26";
+const DEFAULT_IMG="https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800";
+
+const RSS_FEEDS=[
+ "https://rss.app/feeds/D0m5JqTSj2TdHWUh.xml",
+ "https://rss.app/feeds/qyugQvaZQaGXDPYp.xml",
+ "https://rss.app/feeds/lWrbU2t6hWd2CSzw.xml"
+];
+const PROXY=u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u);
+
+let ALL=[];
+
+const uniq=a=>[...new Map(a.map(x=>[x.link,x])).values()];
+const fmt=d=>new Date(d).toLocaleString("tr-TR");
+
+async function gnews(q=""){
+ const u=q
+ ?`https://gnews.io/api/v4/search?q=${q}&lang=tr&max=12&token=${KEY}`
+ :`https://gnews.io/api/v4/top-headlines?lang=tr&country=tr&max=12&token=${KEY}`;
+ const r=await fetch(u); const j=await r.json();
+ return (j.articles||[]).map(n=>({
+  title:n.title,link:n.url,img:n.image||DEFAULT_IMG,
+  date:n.publishedAt,source:n.source?.name||"GNews"
+ }));
+}
+
+async function fetchRSS(url){
+ try{
+  const r=await fetch(PROXY(url));
+  const t=await r.text();
+  const x=new DOMParser().parseFromString(t,"text/xml");
+  return [...x.querySelectorAll("item")].map(i=>({
+    title:i.querySelector("title")?.textContent,
+    link:i.querySelector("link")?.textContent,
+    date:i.querySelector("pubDate")?.textContent||new Date(),
+    img:i.querySelector("enclosure")?.getAttribute("url")||DEFAULT_IMG,
+    source:"RSS"
+  })).filter(n=>n.title&&n.link);
+ }catch{ return []; }
+}
+
+function render(list){
+ news.innerHTML=list.map(n=>`
+  <div class="card">
+   <img src="${n.img}" onerror="this.src='${DEFAULT_IMG}'">
+   <div class="card-body">
+    <span class="source">${n.source}</span>
+    <span class="date">${fmt(n.date)}</span>
+    <strong>${n.title}</strong>
+    <a href="${n.link}" target="_blank">Haberi Aç</a>
+   </div>
+  </div>`).join("");
+}
+
+async function load(q=""){
+ let data=[];
+ try{data.push(...await gnews(q))}catch(e){}
+ for(const r of RSS_FEEDS){ data.push(...await fetchRSS(r)); }
+ ALL=uniq(data).sort((a,b)=>new Date(b.date)-new Date(a.date));
+ filter();
+}
+
+function filter(){
+ const v=search.value.toLowerCase();
+ render(v?ALL.filter(n=>n.title.toLowerCase().includes(v)):ALL);
+}
+
+tabs.onclick=e=>{
+ if(e.target.tagName!=="BUTTON")return;
+ document.querySelectorAll(".tabs button").forEach(b=>b.classList.remove("active"));
+ e.target.classList.add("active");
+ load(e.target.dataset.q);
+};
+search.oninput=filter;
+
+(()=>{ if(new Date().getHours()<6)document.body.classList.add("night"); load(""); })();
+</script>
+
+</body>
+</html>
